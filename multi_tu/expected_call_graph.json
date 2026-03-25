@@ -1,0 +1,141 @@
+{
+  "_comment": "Expected cross-TU call graph edges for evaluating tree-sitter and other static analysis tools. Each edge is [caller, callee]. Edges are grouped by difficulty category.",
+
+  "category_1_cross_tu_free_functions": {
+    "description": "Free functions declared in header, defined in one TU, called from another. Tree-sitter must match declaration to definition across files.",
+    "edges": [
+      ["test_math_utils", "add"],
+      ["test_math_utils", "multiply"],
+      ["test_math_utils", "factorial"],
+      ["test_math_utils", "is_even"],
+      ["test_math_utils", "is_odd"],
+      ["test_math_utils", "square"],
+      ["square", "multiply"],
+      ["factorial", "multiply"],
+      ["factorial", "factorial"],
+      ["is_even", "is_odd"],
+      ["is_odd", "is_even"]
+    ]
+  },
+
+  "category_2_cross_tu_function_pointers": {
+    "description": "Function pointers passed across TU boundaries. Tree-sitter cannot resolve indirect calls.",
+    "edges": [
+      ["test_function_pointers", "apply_op"],
+      ["test_function_pointers", "get_operation"],
+      ["apply_op", "add"],
+      ["apply_op", "multiply"],
+      ["get_operation", "RETURNS_PTR_TO:add"],
+      ["get_operation", "RETURNS_PTR_TO:multiply"]
+    ]
+  },
+
+  "category_3_cross_tu_virtual_dispatch": {
+    "description": "Virtual methods: class in header, definitions in shapes.cpp, used in main.cpp. Tree-sitter must correlate class hierarchy across files.",
+    "edges": [
+      ["test_shapes", "create_shape"],
+      ["test_shapes", "Shape::print_info"],
+      ["test_shapes", "Shape::clone"],
+      ["test_shapes", "print_all_areas"],
+      ["test_shapes", "Drawable::draw"],
+      ["test_shapes", "Serializable::serialize"],
+      ["create_shape", "Circle::Circle"],
+      ["create_shape", "Rectangle::Rectangle"],
+      ["create_shape", "DrawableCircle::DrawableCircle"],
+      ["Shape::print_info", "Shape::name"],
+      ["Shape::print_info", "Shape::area"],
+      ["print_all_areas", "Shape::name"],
+      ["print_all_areas", "Shape::area"],
+      ["Rectangle::Rectangle", "multiply"],
+      ["DrawableCircle::draw", "Circle::name"],
+      ["DrawableCircle::draw", "Circle::area"],
+      ["DrawableCircle::serialize", "Circle::name"],
+      ["DrawableCircle::serialize", "Circle::area"],
+      ["DrawableCircle::DrawableCircle", "Circle::Circle"]
+    ]
+  },
+
+  "category_4_cross_tu_crtp_templates": {
+    "description": "CRTP template in header, concrete classes in logger.cpp, instantiated in main.cpp. Tree-sitter must resolve template static dispatch across TUs.",
+    "edges": [
+      ["test_logger", "ConsoleLogger::instance"],
+      ["test_logger", "LoggerBase<ConsoleLogger>::log"],
+      ["test_logger", "LoggerBase<ConsoleLogger>::log_with_prefix"],
+      ["test_logger", "FileLogger::FileLogger"],
+      ["test_logger", "LoggerBase<FileLogger>::log"],
+      ["test_logger", "log_and_process<ConsoleLogger>"],
+      ["test_logger", "log_and_process<FileLogger>"],
+      ["test_logger", "filtered_log"],
+      ["LoggerBase<ConsoleLogger>::log", "ConsoleLogger::write"],
+      ["LoggerBase<FileLogger>::log", "FileLogger::write"],
+      ["LoggerBase<ConsoleLogger>::log_with_prefix", "LoggerBase<ConsoleLogger>::log"],
+      ["log_and_process<ConsoleLogger>", "LoggerBase<ConsoleLogger>::log"],
+      ["log_and_process<FileLogger>", "LoggerBase<FileLogger>::log"],
+      ["filtered_log", "LoggerBase<ConsoleLogger>::log"]
+    ]
+  },
+
+  "category_5_cross_tu_plugins_events": {
+    "description": "Plugins in anonymous namespaces, accessed via factory. Callbacks registered in one TU, invoked in another via EventBus. Hardest for tree-sitter.",
+    "edges": [
+      ["test_plugins", "create_plugin_a"],
+      ["test_plugins", "create_plugin_b"],
+      ["test_plugins", "run_plugin"],
+      ["test_plugins", "global_bus"],
+      ["test_plugins", "EventBus::publish"],
+      ["run_plugin", "Plugin::name"],
+      ["run_plugin", "Plugin::initialize"],
+      ["run_plugin", "Plugin::execute"],
+      ["run_plugin", "Plugin::shutdown"],
+      ["create_plugin_a", "PluginA::PluginA"],
+      ["create_plugin_b", "PluginB::PluginB"],
+      ["PluginA::initialize", "global_bus"],
+      ["PluginA::initialize", "EventBus::subscribe"],
+      ["PluginA::execute", "factorial"],
+      ["PluginA::execute", "ConsoleLogger::instance"],
+      ["PluginA::execute", "LoggerBase<ConsoleLogger>::log"],
+      ["PluginA_compute_handler", "add"],
+      ["PluginA_log_handler", "ConsoleLogger::instance"],
+      ["PluginA_log_handler", "LoggerBase<ConsoleLogger>::log"],
+      ["PluginB::initialize", "global_bus"],
+      ["PluginB::initialize", "EventBus::subscribe"],
+      ["PluginB::execute", "create_shape"],
+      ["PluginB::execute", "print_all_areas"],
+      ["PluginB::execute", "get_operation"],
+      ["PluginB::execute", "apply_op"],
+      ["PluginB::execute", "square"],
+      ["PluginB_compute_handler", "multiply"],
+      ["PluginB_shape_handler", "create_shape"],
+      ["PluginB_shape_handler", "Shape::print_info"],
+      ["EventBus::publish", "INDIRECT:registered_callbacks"]
+    ]
+  },
+
+  "category_6_cross_tu_lifetime": {
+    "description": "Constructor/destructor chains that span TU boundaries.",
+    "edges": [
+      ["test_lifetime", "DrawableCircle::DrawableCircle"],
+      ["test_lifetime", "DrawableCircle::draw"],
+      ["test_lifetime", "DrawableCircle::serialize"],
+      ["test_lifetime", "create_shape"],
+      ["DrawableCircle::DrawableCircle", "Circle::Circle"]
+    ]
+  },
+
+  "summary": {
+    "total_files": 12,
+    "header_files": 5,
+    "source_files": 7,
+    "cross_tu_edge_categories": 6,
+    "tree_sitter_expected_failures": [
+      "Cannot resolve indirect calls through function pointers (category 2)",
+      "Cannot resolve virtual dispatch targets without type analysis (category 3)",
+      "Cannot resolve CRTP static_cast dispatch (category 4)",
+      "Cannot link std::function callbacks registered in one TU to invocation in another (category 5)",
+      "Cannot see into anonymous namespaces from other TUs (category 5)",
+      "Cannot resolve factory-returned polymorphic types (category 3, 5)",
+      "Cannot track function pointers returned cross-TU (category 2)",
+      "May miss inline header function → out-of-line function edges (category 1)"
+    ]
+  }
+}
